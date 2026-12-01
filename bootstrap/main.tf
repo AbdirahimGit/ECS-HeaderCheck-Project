@@ -77,7 +77,10 @@ resource "aws_iam_role" "github_plan_role" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub" = "repo:AbdirahimGit@249873902/ECS-HeaderCheck-Project@1454690417:pull_request"
+            "token.actions.githubusercontent.com:sub" = [
+              "repo:AbdirahimGit@249873902/ECS-HeaderCheck-Project@1454690417:pull_request",
+              "repo:AbdirahimGit@249873902/ECS-HeaderCheck-Project@1454690417:ref:refs/heads/main"
+            ]
           }
         }
       },
