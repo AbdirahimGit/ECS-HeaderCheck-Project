@@ -1,0 +1,59 @@
+name: terraform pr checks                                 
+
+on:
+  pull_request:
+    branches: [main]                         
+    paths:
+      - "infra/**"
+      - ".github/workflows/pr-checks.yml"                              
+  workflow_dispatch:                         
+
+permissions:
+  id-token: write                             
+  contents: read                             
+
+jobs:
+  terraform-checks:
+    runs-on: ubuntu-latest                            
+    defaults:
+      run:
+        working-directory: infra/              
+
+    steps:
+      # 1. Get the code onto the empty runner
+      - uses: actions/checkout@v4
+
+      # 2. Install Terraform
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.0          
+
+      # 3. Fail fast on formatting (no AWS needed)
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive
+
+      # 4. Log in to AWS as the READ-ONLY role
+      - name: Log in to AWS (plan role)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}   
+          aws-region: eu-west-2
+
+      # 5. Connect to the S3 backend
+      - name: Terraform init
+        run: terraform init -input=false
+
+      # 6. Is the code valid?
+      - name: Terraform validate
+        run: terraform validate
+
+      # 7. Lint
+      - uses: terraform-linters/setup-tflint@v4
+      - name: tflint
+        run: |
+          tflint --init
+          tflint --recursive
+
+      # 8. What WOULD change (never apply!)
+      - name: Terraform plan
+        run: terraform plan -input=false -no-color
