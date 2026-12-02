@@ -36,7 +36,7 @@ resource "aws_iam_policy" "github_deploy_policy" {
       {
         Sid      = "AppServices"
         Effect   = "Allow"
-        Action   = ["ec2:*", "ecs:*", "elasticloadbalancing:*", "ecr:*", "logs:*", "route53:*", "acm:ListCertificates", "acm:DescribeCertificate"]
+        Action   = ["ec2:*", "ecs:*", "elasticloadbalancing:*", "ecr:*", "logs:*", "route53:*", "acm:Describe*", "acm:Get*", "acm:List*"]
         Resource = "*"
       },
       {
@@ -116,7 +116,7 @@ resource "aws_iam_policy" "github_plan_policy" {
           "ecr:Describe*", "ecr:Get*", "ecr:List*",
           "logs:Describe*", "logs:List*",
           "route53:Get*", "route53:List*",
-          "acm:ListCertificates", "acm:DescribeCertificate",
+          "acm:Describe*", "acm:Get*", "acm:List*",
           "iam:Get*", "iam:List*"
         ]
         Resource = "*"
