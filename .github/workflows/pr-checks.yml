@@ -1,4 +1,4 @@
-name: terraform pr checks                                 
+name: Terraform PR Checks                                 
 
 on:
   pull_request:
