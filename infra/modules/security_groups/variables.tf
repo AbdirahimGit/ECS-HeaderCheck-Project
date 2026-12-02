@@ -3,16 +3,6 @@ variable "vpc_id" {
   type        = string
 }
 
-variable "project_name" {
-  description = "The name of the project"
-  type        = string
-}
-
-variable "environment" {
-  description = "The environment for the project"
-  type        = string
-}
-
 variable "alb_security_group_name" {
   description = "The name of the ALB security group"
   type        = string
