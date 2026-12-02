@@ -6,8 +6,8 @@ variable "project_name" {
 
 variable "environment" {
   description = "The environment for the project"
-  type        = string
-  default     = "prod"
+        type        = string
+  default     =      "prod"
 }
 
 variable "region" {
