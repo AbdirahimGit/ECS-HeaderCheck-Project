@@ -1,0 +1,68 @@
+name: Deploy Pipeline
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/deploy.yml"
+      - "dockerfile"
+      - "app/**"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      image-tag: ${{ steps.set-image-tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }} # The role we created in the bootstrap step
+          aws-region: eu-west-2
+
+      - name: Log in to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set Image Tag
+        id: set-image-tag
+        run: |
+          echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "image=${{ steps.ecr-login.outputs.registry }}/headercheck:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Check if image already exists
+        id: check-image
+        run: |
+          if aws ecr describe-images \
+              --repository-name headercheck \
+              --image-ids imageTag=${{ steps.set-image-tag.outputs.tag }} \
+              > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Image already in ECR, skipping build and push"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Image
+        if: steps.check-image.outputs.exists == 'false'
+        run: |
+          docker build --platform linux/amd64 -f dockerfile -t ${{ steps.set-image-tag.outputs.image }} .
+
+      - name: Push Image to ECR
+        if: steps.check-image.outputs.exists == 'false'
+        run: |
+          docker push ${{ steps.set-image-tag.outputs.image }}
+
+  show-tag:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "Image Tag received from build job: ${{ needs.build.outputs.image-tag }}"
