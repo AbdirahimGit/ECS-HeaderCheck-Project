@@ -1,5 +1,5 @@
 #Build stage used to install dependencies
-FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS builder
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS builder
 WORKDIR /app
 
 #A virtual env is created to keep all installed packages in one folder
@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # ---------- Stage 2: runtime ---------
 # Same pinned digest as the builder, so both stages use the exact same base image.
-FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS runtime
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
 # PYTHONDONTWRITEBYTECODE: reduces the image size because it stops small compiled cache files from being stored
 # PYTHONUNBUFFERED: send logs straight out so they show up in CloudWatch.
