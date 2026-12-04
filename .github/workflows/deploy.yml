@@ -55,6 +55,16 @@ jobs:
         run: |
           docker build --platform linux/amd64 -f dockerfile -t ${{ steps.set-image-tag.outputs.image }} .
 
+      - name: Scan Image with Grype
+        if: steps.check-image.outputs.exists == 'false'
+        uses: anchore/scan-action@v7
+        with:
+          image: ${{ steps.set-image-tag.outputs.image }}
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table    
+
       - name: Push Image to ECR
         if: steps.check-image.outputs.exists == 'false'
         run: |
