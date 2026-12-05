@@ -22,6 +22,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH"
 
+
+# Apply Debian security updates released since the base image was built.
+# The pinned base image can lag behind Debian's fixes (e.g. OpenSSL 3.5.10).
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
 # Setup an app user so the container doesn't run as the root user.
 # This must come BEFORE the COPY --chown line below, because that line needs the user to already exist.
 # The fixed ID (10001) makes the user predictable, --no-create-home skips a home folder,
