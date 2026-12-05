@@ -43,6 +43,19 @@ jobs:
       # 5. Connect to the S3 backend
       - name: Terraform init
         run: terraform init -input=false
+      
+            # Look up which image tag is live, so the plan only shows real changes
+      - name: Look up live image tag
+        id: live-tag
+        run: |
+          CLUSTER=$(terraform output -raw ecs_cluster_name)
+          SERVICE=$(terraform output -raw ecs_service_name)
+          TASK_DEF=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+            --query 'services[0].taskDefinition' --output text)
+          IMAGE=$(aws ecs describe-task-definition --task-definition "$TASK_DEF" \
+            --query 'taskDefinition.containerDefinitions[0].image' --output text)
+          echo "tag=${IMAGE##*:}" >> "$GITHUB_OUTPUT"
+          echo "Live image tag: ${IMAGE##*:}"
 
       # 6. Is the code valid?
       - name: Terraform validate
@@ -57,7 +70,7 @@ jobs:
 
       # 8. What WOULD change (never apply!)
       - name: Terraform plan
-        run: terraform plan -input=false -no-color -out=tfplan     # save the plan to a file
+        run: terraform plan -input=false -no-color -var="ecr_image_tag=${{ steps.live-tag.outputs.tag }}" -out=tfplan
 
       - name: Plan summary
         run: |
