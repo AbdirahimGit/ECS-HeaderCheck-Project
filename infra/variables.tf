@@ -23,9 +23,8 @@ variable "vpc_cidr" {
 }
 
 variable "ecr_image_tag" {
-  description = "Immutable image tag to deploy (Git short SHA). Never 'latest'."
+  description = "Image tag to deploy (Git short SHA). No default on purpose: CI passes it with -var, so a forgotten value errors instead of rolling back production."
   type        = string
-  default     = "c329722"
 }
 
 
