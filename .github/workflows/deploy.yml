@@ -55,6 +55,24 @@ jobs:
         run: |
           docker build --platform linux/amd64 -f dockerfile -t ${{ steps.set-image-tag.outputs.image }} .
 
+      - name: Test container before push
+        if: steps.check-image.outputs.exists == 'false'
+        run: |
+          docker run -d --rm -p 8080:8080 --name pre-push-test ${{ steps.set-image-tag.outputs.image }}
+          for i in 1 2 3 4 5 6; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/health || true)
+            echo "Attempt $i: HTTP $STATUS"
+            if [ "$STATUS" = "200" ]; then
+              docker stop pre-push-test
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Container did not return 200 on /health before push"
+          docker logs pre-push-test
+          docker stop pre-push-test
+          exit 1
+
       - name: Scan Image with Grype
         if: steps.check-image.outputs.exists == 'false'
         uses: anchore/scan-action@v7
