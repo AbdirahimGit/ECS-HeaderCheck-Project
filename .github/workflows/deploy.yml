@@ -138,3 +138,41 @@ jobs:
             echo "::error::Deployed $EXPECTED but $LIVE is live. The deployment probably failed and rolled back."
             exit 1
           fi
+  
+  smoke-test:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SITE_URL: https://tm.abdirahimabdi.co.uk
+    steps:
+      - name: Health check
+        run: |
+          for i in 1 2 3 4 5; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$SITE_URL/health")
+            echo "Attempt $i: HTTP $STATUS"
+            if [ "$STATUS" = "200" ]; then
+              echo "✅ /health returned 200" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::/health did not return 200 after 5 attempts"
+          echo "❌ /health failed" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Security headers check
+        run: |
+          HEADERS=$(curl -s -D - -o /dev/null "$SITE_URL/")
+          FAILED=0
+          for H in strict-transport-security content-security-policy x-frame-options x-content-type-options referrer-policy permissions-policy; do
+            if echo "$HEADERS" | grep -qi "^$H:"; then
+              echo "✅ $H" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "❌ $H missing" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::Missing security header: $H"
+              FAILED=1
+            fi
+          done
+          exit $FAILED
