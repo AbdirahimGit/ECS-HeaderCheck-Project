@@ -8,11 +8,6 @@ resource "aws_ecr_repository" "headercheck_ecr" {
 
 }
 
-import {
-  to = aws_ecr_repository.headercheck_ecr
-  id = "headercheck"
-}
-
 resource "aws_ecr_lifecycle_policy" "headercheck_ecr_lifecycle_policy" {
   repository = aws_ecr_repository.headercheck_ecr.name
 

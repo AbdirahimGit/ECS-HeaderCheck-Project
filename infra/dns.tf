@@ -10,7 +10,3 @@ resource "aws_route53_record" "headercheck_dns_record" {
   }
 }
 
-import {
-  to = aws_route53_record.headercheck_dns_record
-  id = "Z01552253DTZ5LRLALWP1_tm.abdirahimabdi.co.uk_A"
-}
