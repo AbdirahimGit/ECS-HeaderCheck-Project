@@ -1,0 +1,78 @@
+name: Destroy Infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type destroy-headercheck to confirm"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  destroy:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra/
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "destroy-headercheck" ]; then
+            echo "::error::Confirmation did not match. Nothing was destroyed."
+            exit 1
+          fi
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.0
+          terraform_wrapper: false
+
+      - name: Log in to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-2
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Terraform plan (destroy)
+        run: |
+          terraform plan -destroy -input=false -no-color \
+            -var="ecr_image_tag=unused" \
+            -target=aws_route53_record.headercheck_dns_record \
+            -target=module.ecs \
+            -target=module.alb \
+            -target=module.security_groups \
+            -target=module.network \
+            -out=destroy.tfplan
+
+      - name: Destroy plan summary
+        run: |
+          echo "## Destroy plan" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          terraform show -no-color destroy.tfplan >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Make sure ECR is not being destroyed
+        run: |
+          if terraform show -no-color destroy.tfplan | grep -q "aws_ecr_"; then
+            echo "::error::The destroy plan includes ECR. Stopping."
+            exit 1
+          fi
+
+      - name: Terraform apply (destroy)
+        run: terraform apply -input=false destroy.tfplan
