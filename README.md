@@ -51,39 +51,6 @@ The main components are:
 
 ### Architecture diagram
 
-```mermaid
-flowchart LR
-  user(("User")) -->|"HTTPS"| dns["Route 53<br/>tm.abdirahimabdi.co.uk<br/>alias record"]
-  gha["GitHub Actions"] -->|"OIDC → temporary credentials"| sts["AWS STS<br/>plan role / deploy role"]
-
-  subgraph aws["AWS · eu-west-2"]
-    subgraph vpc["VPC 10.1.0.0/16 · 2 availability zones"]
-      subgraph public["Public subnets"]
-        alb["Application Load Balancer<br/>:443 TLS (ACM) · :80 → 301 HTTPS"]
-        nat["NAT gateway"]
-      end
-      subgraph private["Private subnets · no public IPs"]
-        t1["Fargate task · AZ a<br/>FastAPI :8080"]
-        t2["Fargate task · AZ b<br/>FastAPI :8080"]
-      end
-    end
-    ecr[("ECR<br/>immutable SHA tags")]
-    logs["CloudWatch Logs"]
-  end
-
-  dns --> alb
-  alb -->|"8080 · health check /health"| t1
-  alb -->|"8080 · health check /health"| t2
-  t1 -->|"outbound /check requests"| nat
-  t2 --> nat
-  nat --> web(("Websites<br/>being checked"))
-  ecr -. "image pull" .-> t1
-  ecr -. "image pull" .-> t2
-  t1 -. "logs" .-> logs
-  t2 -. "logs" .-> logs
-  sts -. "push images" .-> ecr
-  sts -. "terraform apply" .-> vpc
-```
 
 ### Application traffic flow
 
