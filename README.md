@@ -12,9 +12,9 @@ Along the way I migrated a console-built stack to Terraform without downtime, sp
 
 **Live:** https://tm.abdirahimabdi.co.uk
 
-
-
 > To keep costs down, the stack is torn down when it isn't in use and rebuilt on demand from the pipeline. If the link doesn't load, it's switched off.
+
+![HeaderCheck checking a website](screenshots/live-result.png)
 
 ## Table of Contents
 
@@ -90,7 +90,9 @@ After the deploy, the pipeline called the live site from outside AWS: `/health` 
 
 **3. HeaderCheck running live**
 
-<!-- TODO: screenshot of HeaderCheck grading its own domain, e.g. screenshots/live-grade.png -->
+HeaderCheck graded its own live domain **A**, with all six security headers present.
+
+![HeaderCheck grading tm.abdirahimabdi.co.uk](screenshots/live-grade.png)
 
 ## Development Workflow
 
