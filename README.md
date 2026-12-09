@@ -12,6 +12,8 @@ Along the way I migrated a console-built stack to Terraform without downtime, sp
 
 **Live:** https://tm.abdirahimabdi.co.uk
 
+
+
 > To keep costs down, the stack is torn down when it isn't in use and rebuilt on demand from the pipeline. If the link doesn't load, it's switched off.
 
 ## Table of Contents
@@ -50,6 +52,8 @@ The main components are:
 - **GitHub Actions with OIDC:** automates checks and deployments using temporary AWS credentials.
 
 ### Architecture diagram
+![HeaderCheck AWS architecture](screenshots/architecture.png)
+
 
 
 ### Application traffic flow
