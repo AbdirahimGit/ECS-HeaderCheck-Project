@@ -52,9 +52,8 @@ The main components are:
 - **GitHub Actions with OIDC:** automates checks and deployments using temporary AWS credentials.
 
 ### Architecture diagram
+
 ![HeaderCheck AWS architecture](screenshots/architecture.png)
-
-
 
 ### Application traffic flow
 
@@ -130,7 +129,7 @@ ECS-Project/
 │   └── workflows/
 │       ├── pr-checks.yml     # fmt, validate, tflint and plan on pull requests
 │       ├── deploy.yml        # build → deploy → smoke-test on merge to main
-│       └── test-oidc.yml     # manual check that OIDC login works
+│       └── destroy.yml       # manual, confirmed teardown of the hourly-cost parts
 ├── app/
 │   ├── main.py               # FastAPI app: /check, /health, security headers
 │   ├── index.html
@@ -262,6 +261,21 @@ Design choices:
 - **Green means live:** Terraform finishing doesn't prove the new version is serving, so the pipeline checks.
 - **Gate on what's actionable:** the scan fails only on vulnerabilities that have a fix, so a red pipeline always means there's something to do.
 
+### Destroy workflow (`destroy.yml`)
+
+Tears down the parts of the stack that cost money by the hour, so the environment can be brought down and back up entirely from GitHub Actions.
+
+- **Manual only:** triggered by **Run workflow**, never by a push or merge.
+- **Typed confirmation:** the run asks for `destroy-headercheck`. Anything else stops the job before it logs in to AWS.
+- **Runs from `main` only**, with the deploy role.
+- **Same concurrency group as the deploy job,** so a destroy and a deploy can never run at the same time.
+- **Targeted, plan-then-apply:** a `terraform plan -destroy` limited to the network, security groups, load balancer, ECS and DNS record is saved, shown in the job summary, then applied exactly.
+- **ECR safety check:** if the destroy plan ever includes the ECR repository, the run stops before applying, so the images are never lost.
+
+| Bring it up | Take it down |
+|---|---|
+| **Actions → Deploy Pipeline → Run workflow** | **Actions → Destroy Infrastructure → Run workflow**, type `destroy-headercheck` |
+
 ## IAM and Security
 
 ### GitHub to AWS with OIDC
@@ -381,19 +395,18 @@ Always review the plan before applying anything.
 
 The hourly costs come from the NAT gateway, the load balancer and the two Fargate tasks. ECR storage, the state bucket, the IAM roles and the hosted zone cost very little.
 
-When the service isn't needed, I tear down the hourly parts and keep the ECR repository and its images:
+When the service isn't needed, I tear down the hourly parts with the [destroy workflow](#destroy-workflow-destroyyml), keeping the ECR repository and its images. Rebuilding is one click: **Actions → Deploy Pipeline → Run workflow**.
 
-```bash
-cd infra
-terraform destroy -var="ecr_image_tag=unused" \
-  -target=aws_route53_record.headercheck_dns_record \
-  -target=module.ecs -target=module.alb \
-  -target=module.security_groups -target=module.network
-```
+Both directions have been tested end to end: the full stack was destroyed from the pipeline and rebuilt from nothing, finishing with a green smoke test.
 
-Rebuilding is one click: **Actions → Deploy Pipeline → Run workflow**.
+**Measured with AWS Cost Explorer:**
 
-<!-- TODO: add the measured monthly cost from AWS Cost Explorer -->
+| State | Approx. cost |
+|---|---|
+| Running 24/7 | ~$2.90/day, about $86/month. The NAT gateway is the largest single cost (~42%), then Fargate and the load balancer |
+| Torn down (ECR, state bucket, hosted zone only) | under $1/month |
+
+During the migration from ClickOps, both stacks ran in parallel for a few days, which roughly doubled the daily cost (two NAT gateways and two load balancers) until the old stack was removed.
 
 ## Challenges and Solutions
 
@@ -408,6 +421,7 @@ Rebuilding is one click: **Actions → Deploy Pipeline → Run workflow**.
 | Grype blocked fixable High CVEs in the base image | Updated the pinned base image. Testing the rebuild locally caught that it had also pulled an incompatible version of an unpinned transitive dependency, which made every request return 500. Pinned it, and added an automatic `/health` test before push. |
 | Same image passed the scan one day and failed the next ([#62](https://github.com/AbdirahimGit/ECS-HeaderCheck-Project/issues/62)) | New OpenSSL CVEs were published overnight, and the upstream image hadn't been rebuilt. OS security updates are now applied at build time. |
 | A "successful" deploy that might not be live | The pipeline waits for ECS to stabilise, fails if it rolled back, and smoke-tests the live site. |
+| Rebuilding after a destroy failed at plan: "Cannot import non-existent remote object" | A one-time `import` block from the DNS cutover had been left in the code. Once the record was destroyed, Terraform tried to adopt a record that no longer existed. Removed the leftover import blocks and proved a full rebuild from nothing. |
 
 ## Project Status
 
@@ -416,13 +430,12 @@ Rebuilding is one click: **Actions → Deploy Pipeline → Run workflow**.
 - Terraform infrastructure, migrated from the console without downtime
 - Pull request checks with a read-only role
 - Automated build, scan, deploy and verification on every merge to `main`
+- A manual destroy workflow with a typed confirmation, and a tested rebuild from nothing
 
 **Next:**
 
-- Lock every Python dependency, not just the direct ones
 - Remove `pip` from the runtime image
 - Dependabot for the base image and Python packages
-- A manual destroy workflow with a typed confirmation
 - Remove the `Server: uvicorn` header
 - A container health check in the task definition
 
