@@ -414,14 +414,14 @@ During the migration from ClickOps, both stacks ran in parallel for a few days, 
 |---|---|
 | Moving a live, console-built stack to Terraform | Built a parallel stack, refactored with `moved` blocks, tested with `curl --resolve`, then imported and switched the DNS record. No downtime. |
 | Health checks green, but the security headers missing ([#38](https://github.com/AbdirahimGit/ECS-HeaderCheck-Project/issues/38)) | A hand-picked image tag had deployed an old image. Every image is now tagged with its Git SHA, and the tag is passed through the pipeline, never typed. |
-| OIDC login denied | GitHub's token identifies the repository by owner and repo IDs as well as names. Fixed by matching the exact `sub` claim in the trust policy. |
+| OIDC login denied ([#49](https://github.com/AbdirahimGit/ECS-HeaderCheck-Project/issues/49)) | GitHub's token identifies the repository by owner and repo IDs as well as names. Fixed by matching the exact `sub` claim in the trust policy. |
 | Pull requests needing AWS access without the power to deploy | Split into a read-only plan role and a `main`-only deploy role. |
 | Plan role denied on certificate look-ups | Added only the read permissions the plan needed, in a separate bootstrap change. |
 | Re-runs failing on the immutable registry | The build checks whether the tag already exists and reuses the image, so the same commit can be re-run safely. |
-| Grype blocked fixable High CVEs in the base image | Updated the pinned base image. Testing the rebuild locally caught that it had also pulled an incompatible version of an unpinned transitive dependency, which made every request return 500. Pinned it, and added an automatic `/health` test before push. |
+| Grype blocked fixable High CVEs in the base image ([#59](https://github.com/AbdirahimGit/ECS-HeaderCheck-Project/issues/59)) | Updated the pinned base image. Testing the rebuild locally caught that it had also pulled an incompatible version of an unpinned transitive dependency, which made every request return 500. Pinned it, and added an automatic `/health` test before push. |
 | Same image passed the scan one day and failed the next ([#62](https://github.com/AbdirahimGit/ECS-HeaderCheck-Project/issues/62)) | New OpenSSL CVEs were published overnight, and the upstream image hadn't been rebuilt. OS security updates are now applied at build time. |
 | A "successful" deploy that might not be live | The pipeline waits for ECS to stabilise, fails if it rolled back, and smoke-tests the live site. |
-| Rebuilding after a destroy failed at plan: "Cannot import non-existent remote object" | A one-time `import` block from the DNS cutover had been left in the code. Once the record was destroyed, Terraform tried to adopt a record that no longer existed. Removed the leftover import blocks and proved a full rebuild from nothing. |
+| Rebuilding after a destroy failed at plan: "Cannot import non-existent remote object" ([#68](https://github.com/AbdirahimGit/ECS-HeaderCheck-Project/issues/68)) | A one-time `import` block from the DNS cutover had been left in the code. Once the record was destroyed, Terraform tried to adopt a record that no longer existed. Removed the leftover import blocks and proved a full rebuild from nothing. |
 
 ## Project Status
 
